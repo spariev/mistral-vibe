@@ -84,3 +84,88 @@ Add Mistral Vibe in the acp_providers section of your configuration
   }
 }
 ```
+
+## Remote machines: delegated browser sign-in
+
+`vibe-acp` can run on a remote machine (over SSH, in a container, on a VM)
+while you sit at your own computer. In that setup the regular sign-in flow
+opens the sign-in page in a browser on the machine running `vibe-acp`, which
+you may not be able to reach. The `browser-auth-delegated` extension hands
+the browser part back to your ACP client instead: the agent mints a
+sign-in URL, the client opens it on your computer, and the agent picks the
+credential up once you finish.
+
+### Discovering the extension
+
+The `initialize` response advertises the extension in its `_meta` whenever
+the active provider supports browser sign-in:
+
+```json
+{
+  "protocolVersion": 1,
+  "_meta": { "browser-auth-delegated": true }
+}
+```
+
+To receive the `browser-auth-delegated` auth method, opt in through the
+`initialize` request's `clientCapabilities._meta`:
+
+```json
+{
+  "protocolVersion": 1,
+  "clientCapabilities": {
+    "fs": { "readTextFile": true, "writeTextFile": true },
+    "_meta": { "browser-auth-delegated": true }
+  }
+}
+```
+
+### Completing delegated sign-in
+
+Once opted in, `authenticate` offers a `browser-auth-delegated` method with
+a two-step flow:
+
+1. Start the attempt. The response carries the URL to open on the user's
+   machine and when the attempt expires:
+
+   ```json
+   {
+     "method": "authenticate",
+     "params": {
+       "methodId": "browser-auth-delegated",
+       "signInTarget": "mistral",
+       "action": "start"
+     }
+   }
+   ```
+
+   ```json
+   {
+     "field_meta": {
+       "browser-auth-delegated": {
+         "attemptId": "b0d1c2c4-...",
+         "expiresAt": "2027-01-01T12:00:00Z",
+         "signInUrl": "https://console.mistral.ai/vibe/sign-in?attempt=..."
+       }
+     }
+   }
+   ```
+
+2. Open `signInUrl` in a browser on the user's machine, then complete the
+   attempt:
+
+   ```json
+   {
+     "method": "authenticate",
+     "params": {
+       "methodId": "browser-auth-delegated",
+       "action": "complete",
+       "attemptId": "b0d1c2c4-..."
+     }
+   }
+   ```
+
+The completion response reports `"status": "completed"` in its
+`browser-auth-delegated` meta. To sign in to a custom or self-hosted
+deployment, pass `signInTarget: "custom"` with `domain` (and optionally
+`apiBaseUrl`) instead of `signInTarget: "mistral"`.

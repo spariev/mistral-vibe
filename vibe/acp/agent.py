@@ -831,6 +831,13 @@ class VibeAcpAgent(UnsupportedAgentMethods):
         auth_methods: list[TerminalAuthMethod | Any] = [
             *(await self._auth.browser_methods(delegated=delegated))
         ]
+        # A client that does not know the opt-in flag cannot send it, so the
+        # delegated sign-in extension is also advertised in the initialize
+        # response's _meta: clients discover it there and opt in through
+        # clientCapabilities._meta on their next connection.
+        field_meta: dict[str, Any] | None = None
+        if await self._auth.supports_browser_sign_in():
+            field_meta = {"browser-auth-delegated": True}
         if self._client_meta_flag("terminal-auth"):
             command = sys.executable
             args = (
@@ -888,6 +895,7 @@ class VibeAcpAgent(UnsupportedAgentMethods):
                 version=__version__,
             ),
             auth_methods=cast(Any, auth_methods),
+            field_meta=field_meta,
         )
 
     @override

@@ -246,6 +246,11 @@ class AcpAuthController:
             methods.append(self._browser_method("browser-auth-delegated"))
         return methods
 
+    async def supports_browser_sign_in(self) -> bool:
+        """Whether the active provider can sign in through a browser."""
+        context = await self._load_context()
+        return context.supports_browser_sign_in
+
     async def authenticate(
         self, method_id: str, arguments: dict[str, Any]
     ) -> AuthenticateResponse:
