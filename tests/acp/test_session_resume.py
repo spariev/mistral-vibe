@@ -13,6 +13,7 @@ import tomli_w
 from tests.stubs.fake_client import FakeClient
 from tests.stubs.historical_session import write_historical_session
 from vibe.acp.agent import VibeAcpAgent
+from vibe.acp.exceptions import InvalidRequestError
 from vibe.app_server.local import LocalHarnessHost, LocalHarnessOptions
 from vibe.app_server.session import AppServerSession
 from vibe.core.config import VibeConfigSchema
@@ -100,3 +101,20 @@ async def test_resume_session_restores_saved_session_without_replaying_history(
     assert _history_updates(client) == []
     assert response.modes is not None
     assert response.config_options
+
+
+@pytest.mark.asyncio
+async def test_resume_session_rejects_a_cwd_that_differs_from_the_open_session(
+    saved_session: str, agent_and_client: tuple[VibeAcpAgent, FakeClient]
+) -> None:
+    agent, client = agent_and_client
+
+    await agent.resume_session(session_id=saved_session, cwd=str(Path.cwd()))
+
+    with pytest.raises(InvalidRequestError) as raised:
+        await agent.resume_session(
+            session_id=saved_session, cwd=str(Path.cwd() / "other-workspace")
+        )
+
+    assert "already open in" in str(raised.value)
+    assert _history_updates(client) == []

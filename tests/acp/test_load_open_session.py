@@ -207,3 +207,24 @@ async def test_loading_a_session_another_window_holds_says_so_without_reporting(
         "This session is open in another Vibe window. Close it there, then try again."
     )
     assert sentry_events == []
+
+
+@pytest.mark.asyncio
+async def test_loading_an_open_session_from_another_workspace_is_rejected(
+    connect: Any,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    sentry_events: list[dict[str, Any]],
+) -> None:
+    _answer_hi(respx_mock)
+    editor = await connect()
+    session_id = await editor.new_session(tmp_path)
+    await asyncio.wait_for(await editor.prompt(session_id), timeout=10)
+    other_workspace = tmp_path / "other-workspace"
+    other_workspace.mkdir()
+
+    response = await editor.load_session(session_id, other_workspace)
+
+    assert response["error"]["code"] == -32602
+    assert "already open in" in response["error"]["message"]
+    assert sentry_events == []

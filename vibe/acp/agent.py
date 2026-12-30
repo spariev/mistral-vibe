@@ -977,6 +977,8 @@ class VibeAcpAgent(UnsupportedAgentMethods):
                 workspace_roots=additional_directories,
                 mcp_servers=mcp_servers,
             )
+        else:
+            self._require_same_workspace(session, cwd)
         await self._load_complete_history(session)
         for update in replay_session_updates(session.app_server.state):
             await self.client.session_update(session_id=session.id, update=update)
@@ -1931,6 +1933,7 @@ class VibeAcpAgent(UnsupportedAgentMethods):
             )
         else:
             session = self._get_session(session_id)
+            self._require_same_workspace(session, cwd)
         self._send_usage_update(session)
         modes, _ = self._mode_state(session)
         return ResumeSessionResponse(
@@ -2481,6 +2484,14 @@ class VibeAcpAgent(UnsupportedAgentMethods):
                 ),
             }
         }
+
+    def _require_same_workspace(self, session: AcpSession, cwd: str) -> None:
+        requested = Path(cwd).resolve()
+        if requested != session.cwd:
+            raise InvalidRequestError(
+                f"Session {session.id} is already open in {session.cwd}, not "
+                f"{requested}. Close it there, then open it from its own workspace."
+            )
 
     def _mode_state(
         self, session: AcpSession
